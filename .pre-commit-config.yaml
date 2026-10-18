@@ -6,14 +6,14 @@ repos:
         entry: uv run ruff format
         language: system
         types: [python]
-        stage: [commit]
+        stages: [commit]
 
       - id: ruff-check
         name: ruff check
         entry: uv run ruff check --fix
         language: system
         types: [python]
-        stage: [commit]
+        stages: [commit]
 
       - id: mypy
         name: mypy
@@ -21,4 +21,4 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
-        stage: [commit]
+        stages: [commit]
