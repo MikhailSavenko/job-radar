@@ -1,4 +1,5 @@
 import typer
+import importlib.metadata
 
 from job_radar.config import get_settings
 from job_radar.logging import setup_logging
@@ -17,7 +18,13 @@ def main() -> None:
 def version() -> None:
     """Вывести текущую версию и название приложения."""
     settings = get_settings()
-    typer.echo(f"{settings.app_name} CLI Version: 0.1.0")
+
+    try:
+        current_version = importlib.metadata.version("job-radar")
+    except importlib.metadata.PackageNotFoundError:
+        current_version = "0.1.0-dev"
+
+    typer.echo(f"{settings.app_name} CLI Version: {current_version}")
 
 
 @app.command()
