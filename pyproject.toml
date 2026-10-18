@@ -30,6 +30,12 @@ dev = [
 line-length = 88
 lint.select = ["E", "F", "W", "I"] # Базовые правила стиля и импортов
 
+[tool.pyright]
+include = ["src", "tests"]
+extraPaths = ["src"]
+venvPath = "."
+venv = ".venv"
+
 [tool.mypy]
 python_version = "3.12" # версия Python
 strict = true
