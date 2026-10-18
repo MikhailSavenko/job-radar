@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from functools import cache
 
 
 class Settings(BaseSettings):
@@ -6,8 +7,16 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
-    APP_NAME: str = "Job Radar"
-    DEBUG: bool = False
+    app_name: str = "Job Radar"
+    debug: bool = False
 
 
-settings = Settings()
+@cache
+def get_settings() -> Settings:
+    """Фабрика для получения настроек приложения.
+
+    Благодаря декоратору @cache, файл .env прочитается только ОДИН раз
+    при первом вызове функции. Все последующие вызовы будут мгновенно
+    возвращать один и тот же объект из памяти."""
+
+    return Settings()

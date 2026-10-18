@@ -1,6 +1,6 @@
 import typer
 
-from job_radar.config import settings
+from job_radar.config import get_settings
 
 app = typer.Typer(help="Инструменты управления для Job Radar CLI")
 
@@ -8,7 +8,8 @@ app = typer.Typer(help="Инструменты управления для Job R
 @app.command()
 def version() -> None:
     """Вывести текущую версию и название приложения."""
-    typer.echo(f"{settings.APP_NAME} CLI Version: 0.1.0")
+    settings = get_settings()
+    typer.echo(f"{settings.app_name} CLI Version: 0.1.0")
 
 
 @app.command()
