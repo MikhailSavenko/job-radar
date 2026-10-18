@@ -1,0 +1,20 @@
+import typer
+from job_radar.config import settings
+
+app = typer.Typer(help="Инструменты управления для Job Radar CLI")
+
+
+@app.command()
+def version():
+    """Вывести текущую версию и название приложения."""
+    typer.echo(f"{settings.APP_NAME} CLI Version: 0.1.0")
+
+
+@app.command()
+def ping():
+    """Проверить доступность приложения(эхо-команда)."""
+    typer.echo("pong! Приложение работает и откликается.")
+
+
+if __name__ == "__main__":
+    app() 

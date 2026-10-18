@@ -1,0 +1,36 @@
+[project]
+name = "job-radar"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mikhail", email = "misha47savenko@yandex.ru" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic-settings>=2.16.0",
+    "typer>=0.27.3",
+]
+
+[project.scripts]
+job-radar = "job_radar.interfaces.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.0",
+    "pytest>=9.1.1",
+    "ruff>=0.17.1",
+]
+
+[tool.ruff]
+line-length = 88
+select = ["E", "F", "W", "I"] # Базовые правила стиля и импортов
+
+[tool.mypy]
+python_version = "3.12.3" # укажи свою версию Python
+strict = true
+ignore_missing_imports = true
