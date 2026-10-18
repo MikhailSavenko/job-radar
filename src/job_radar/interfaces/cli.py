@@ -1,9 +1,9 @@
-import typer
 import importlib.metadata
+
+import typer
 
 from job_radar.config import get_settings
 from job_radar.logging import setup_logging
-
 
 app = typer.Typer(help="Инструменты управления для Job Radar CLI")
 
