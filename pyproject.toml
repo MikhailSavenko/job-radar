@@ -28,9 +28,9 @@ dev = [
 
 [tool.ruff]
 line-length = 88
-select = ["E", "F", "W", "I"] # Базовые правила стиля и импортов
+lint.select = ["E", "F", "W", "I"] # Базовые правила стиля и импортов
 
 [tool.mypy]
-python_version = "3.12.3" # укажи свою версию Python
+python_version = "3.12" # версия Python
 strict = true
 ignore_missing_imports = true
