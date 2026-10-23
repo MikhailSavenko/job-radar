@@ -1,11 +1,18 @@
 import logging
 import sys
 
+from pydantic import ValidationError
+
 from job_radar.config import get_settings
 
 
 def setup_logging() -> None:
-    settings = get_settings()
+
+    try:
+        settings = get_settings()
+    except ValidationError as e:
+        print(f"CRITICAL: Ошибка конфигурации окружения: {e}", file=sys.stderr)
+        sys.exit(1)
 
     logging.basicConfig(
         level=logging.DEBUG if settings.debug else logging.INFO,
