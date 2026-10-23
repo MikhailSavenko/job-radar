@@ -1,7 +1,7 @@
 [project]
 name = "job-radar"
 version = "0.1.0"
-description = "Add your description here"
+description = "Инструмент на базе AI для автоматизации поиска вакансий и умных откликов"
 readme = "README.md"
 authors = [
     { name = "Mikhail", email = "mi47sav@gmail.com" }
