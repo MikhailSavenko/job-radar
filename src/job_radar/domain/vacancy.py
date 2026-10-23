@@ -15,12 +15,12 @@ class Vacancy(BaseModel):
 
     source: VacancySource
     external_id: str = Field(..., description="ID вакансии на стороне агрегатора")
-    datetime_parse_vacancy: AwareDatetime
+    collected_at: AwareDatetime
 
-    datetime_create_vacancy: AwareDatetime
-    title: str = "Не получилось достать название."
-    description: str = "Не получилось достать описание."
-    company: str = "Не получилось достать название компании."
+    published_at: AwareDatetime
+    title: str
+    description: str | None = None
+    company: str | None = None
     url: str
 
     salary_from: int | None = None
