@@ -1,6 +1,6 @@
 import pytest
 
-from src.job_radar.config import get_settings
+from job_radar.config import get_settings
 
 
 @pytest.fixture(autouse=True, scope="function")
