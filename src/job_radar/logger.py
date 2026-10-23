@@ -18,4 +18,5 @@ def setup_logging() -> None:
         level=logging.DEBUG if settings.debug else logging.INFO,
         format="%(asctime)s %(levelname)-8s %(name)s %(message)s",
         stream=sys.stderr,
+        force=True,
     )
