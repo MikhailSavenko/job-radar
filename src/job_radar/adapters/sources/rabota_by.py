@@ -55,13 +55,13 @@ class RabotaBySource(VacancySourcePort):
 
         return clear_urls
 
-    def fetch_urls(self) -> list[dict[str, str]]:
+    def fetch_urls(self) -> dict[str, str]:
         """Получаем ссылки релевантных вакансий без дублей"""
-        urls_with_external_id = []
+        urls_with_external_id = {}
 
         for html in self._get_search_page_html():
             clear_urls = self._parse_urls(html)
-            urls_with_external_id.append(clear_urls)
+            urls_with_external_id.update(clear_urls)
 
         return urls_with_external_id
 
