@@ -40,30 +40,27 @@ class RabotaBySource(VacancySourcePort):
         return ""
 
     def _parse_urls(self, html: str) -> list[str]:
-        dirty_urls = []
+        """Парсит страницу, ищет ссылки на вакансии и очищает их"""
+        clear_urls = []
 
         parser = LexborHTMLParser(html)
         nodes: list[LexborNode] = parser.css("a[data-qa=serp-item__title]")
         for node in nodes:
             url = node.attributes.get("href")
             if url:
-                dirty_urls.append(url)
-
-        return dirty_urls
+                clear_url = self._clear_url(url)
+                if clear_url:
+                    clear_urls.append(clear_url)
+        return clear_urls
 
     def fetch_urls(self) -> list[str]:
         """Получаем ссылки релевантных вакансий"""
-        urls = []
+        clear_urls = []
 
         for html in self._get_search_page_html():
-            dirty_urls = self._parse_urls(html)
+            clear_urls = self._parse_urls(html)
 
-            for url in dirty_urls:
-                if url:
-                    clear_url = self._clear_url(url)
-                    if clear_url:
-                        urls.append(clear_url)
-        return urls
+        return clear_urls
 
     def fetch_vacancies(self) -> Iterator[Vacancy]:
         raise NotImplementedError
