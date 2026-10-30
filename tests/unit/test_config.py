@@ -1,6 +1,19 @@
+import os
+
 from pytest import MonkeyPatch
 
 from job_radar.config import Settings, get_settings
+
+
+def test_config_default_values(monkeypatch: MonkeyPatch) -> None:
+    """Тест проверяет, что приложение успешно
+    стартует с дефолтными настройками, если окружение ПОЛНОСТЬЮ пустое."""
+    monkeypatch.setattr(os, "environ", {})
+
+    settings = Settings()
+
+    assert settings.debug is False
+    assert settings.app_name == "job_radar"
 
 
 def test_config_overrides_from_env(monkeypatch: MonkeyPatch) -> None:
