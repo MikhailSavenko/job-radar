@@ -17,9 +17,9 @@ class RabotaBySource(VacancySourcePort):
     ) -> None:
         self._client = client
         self._parser = parser
-        self._domain = "rabota.by/search/vacancy/?"
+        self._domain = "https://rabota.by/search/vacancy?"
         self._search_queries = search_queries
-        self._domain_vacancy = "rabota.by/vacancy/"
+        self._domain_vacancy = "https://rabota.by/vacancy/"
 
     def _get_search_page_html(self) -> Iterator[str]:
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
@@ -42,15 +42,19 @@ class RabotaBySource(VacancySourcePort):
         return ""
 
     def fetch_urls(self) -> list[str]:
+        """Получаем ссылки релевантных вакансий"""
         urls = []
 
         for html in self._get_search_page_html():
-            nodes: list[LexborNode] = self._parser(html).css("data-qa:serp-item__title")
+            nodes: list[LexborNode] = self._parser(html).css(
+                "a[data-qa=serp-item__title]"
+            )
             for node in nodes:
                 url = node.attributes.get("href", "")
                 if url:
                     clear_url = self._clear_url(url)
-                    urls.append(clear_url)
+                    if clear_url:
+                        urls.append(clear_url)
 
         return urls
 
