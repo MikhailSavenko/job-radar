@@ -4,7 +4,8 @@ from job_radar.config import Settings, get_settings
 
 
 def test_config_default_values(monkeypatch: MonkeyPatch) -> None:
-    """Тест конфигурации значений по умолчанию в полной изоляции."""
+    """Тест проверяет, что приложение успешно стартует
+    с дефолтными настройками, если окружение пустое."""
 
     monkeypatch.delenv("DEBUG", raising=False)
 
