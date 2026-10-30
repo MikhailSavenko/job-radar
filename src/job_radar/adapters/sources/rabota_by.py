@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 
 import httpx
@@ -31,7 +32,14 @@ class RabotaBySource(VacancySourcePort):
             yield html
 
     def _clear_url(self, url: str) -> str:
-        raise NotImplementedError
+        """Достаем external_id из url вакансии и создаем чистую ссылку вакансии"""
+        match = re.search(r"/vacancy/(\d+)", url)
+        if match:
+            external_id = match.group(1)
+            clear_url = self._domain_vacancy + external_id
+
+            return clear_url
+        return ""
 
     def fetch_urls(self) -> list[str]:
         urls = []
@@ -41,7 +49,8 @@ class RabotaBySource(VacancySourcePort):
             for node in nodes:
                 url = node.attributes.get("href", "")
                 if url:
-                    urls.append(url)
+                    clear_url = self._clear_url(url)
+                    urls.append(clear_url)
 
         return urls
 
