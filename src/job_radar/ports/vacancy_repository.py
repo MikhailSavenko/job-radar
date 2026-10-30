@@ -20,3 +20,7 @@ class VacancyRepositoryPort(Protocol):
             False, если вакансия уже была в базе и мы её просто обновили.
         """
         ...
+
+    def exists(self, source: str, external_id: str) -> bool:
+        """Проверяет существует ли такая вакансия"""
+        ...

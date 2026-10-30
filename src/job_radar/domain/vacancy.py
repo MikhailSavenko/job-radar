@@ -8,7 +8,7 @@ class VacancySource(StrEnum):
 
     HH = "hh.ru"
     HABR = "habr.com"
-    RABOTABY = "rabota.by"
+    RABOTA_BY = "rabota.by"
 
 
 class Vacancy(BaseModel):
