@@ -11,6 +11,8 @@ class Settings(BaseSettings):
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
     )
 
+    search_queries: list[str] = ["text=python"]
+
     app_name: str = "Job Radar"
     debug: bool = False
 
