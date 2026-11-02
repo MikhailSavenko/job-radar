@@ -79,34 +79,16 @@ class RabotaBySource(VacancySourcePort):
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
         for filter_vacancy in self._search_queries:
             url = self._search_vacancy + filter_vacancy
+            page = 0
+            while url:
+                html = self._download_page(url)
+                if not html:
+                    break
 
-            try:
-                response = request_page_with_retry(
-                    client=self._client, url=url, method="GET", attempts=3
-                )
-                response.raise_for_status()
-            except httpx.RequestError:
-                logger.error("Сетевой сбой при запросе %s", url, exc_info=True)
-                continue
+                yield html
 
-            except httpx.HTTPStatusError as e:
-                status_code = e.response.status_code
-                logger.error(
-                    "Ошибка при попытке получения страницы "
-                    "вакансий по фильтрам. СТАТУС: %i",
-                    status_code,
-                    exc_info=True,
-                )
-                if status_code in (429, 403):
-                    raise SourceBlockedError(
-                        "Доступ к сайту запрещен или превышено разрешенных запросов",
-                        code_response=status_code,
-                    ) from e
-
-                continue
-
-            else:
-                yield response.text
+                if self._have_next_page(html):
+                    url = url + f"&page={page + 1}"
 
     def _clear_url(self, url: str) -> tuple[str, str] | None:
         """Достаем external_id из ссылки вакансии и создаем чистую ссылку вакансии"""
