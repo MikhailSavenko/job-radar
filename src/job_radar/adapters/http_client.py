@@ -1,0 +1,47 @@
+import random
+import time
+from typing import Any
+
+import httpx
+
+
+def request_page_with_retry(
+    client: httpx.Client, url: str, method: str, attempts: int = 3, **kw: Any
+) -> httpx.Response:
+    """Выполняет HTTP-запрос с экспоненциальной задержкой
+    при сетевых сбоях и ошибках 5xx.
+
+    Args:
+        client: Экземпляр HTTP-клиента httpx.
+        url: Целевой URL-адрес для запроса.
+        method: HTTP-метод (например, 'GET', 'POST').
+        attempts: Максимальное количество попыток выполнения запроса.
+        **kw: Дополнительные именованные аргументы для передачи в client.request.
+
+    Returns:
+        httpx.Response: Объект HTTP-ответа.
+
+    Raises:
+        httpx.TimeoutException: При исчерпании попыток из-за таймаута сети.
+        httpx.TransportError: При исчерпании попыток из-за транспортных ошибок связи.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            response = client.request(method=method, url=url, **kw)
+        except (httpx.TimeoutException, httpx.TransportError):
+            if attempt == attempts:
+                raise
+
+            time.sleep(min(30.0, 2 ** (attempt - 1)) * (0.5 + random.random()))
+            continue
+
+        if response.status_code >= 500:
+            if attempt == attempts:
+                return response
+
+            time.sleep(min(30.0, 2 ** (attempt - 1)) * (0.5 + random.random()))
+            continue
+
+        return response
+
+    raise httpx.ConnectError("Не удалось получить ответ от страницы")
