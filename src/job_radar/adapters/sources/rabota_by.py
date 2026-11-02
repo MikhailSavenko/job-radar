@@ -1,11 +1,11 @@
 import logging
 import re
-import sys
 from collections.abc import Iterator
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
+from job_radar.domain.exceptions import SourceBlockedError
 from job_radar.domain.vacancy import Vacancy
 from job_radar.ports.vacancy_source import VacancySourcePort
 
@@ -36,11 +36,13 @@ class RabotaBySource(VacancySourcePort):
                     "Ошибка при попытке получения страницы "
                     "вакансий по фильтрам. СТАТУС: %i",
                     status_code,
-                    stack_info=True,
+                    exc_info=True,
                 )
                 if status_code in (429, 403):
-                    sys.exit(1)
-
+                    raise SourceBlockedError(
+                        "Доступ к сайту запрещен или превышено разрешенных запросов",
+                        code_response=status_code,
+                    ) from e
             else:
                 html = response.text
                 yield html
