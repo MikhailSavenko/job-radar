@@ -24,6 +24,36 @@ class RabotaBySource(VacancySourcePort):
         self._search_queries = search_queries
         self._vacancy = "https://rabota.by/vacancy/"
 
+    def _download_page(self, url: str) -> str | None:
+        try:
+            response = request_page_with_retry(
+                client=self._client, url=url, method="GET", attempts=3
+            )
+            response.raise_for_status()
+
+            html = response.text
+            return html
+
+        except httpx.RequestError:
+            logger.error("Сетевой сбой при запросе %s", url, exc_info=True)
+            return None
+
+        except httpx.HTTPStatusError as e:
+            status_code = e.response.status_code
+            logger.error(
+                "Ошибка при попытке получения страницы "
+                "вакансий по фильтрам. СТАТУС: %i",
+                status_code,
+                exc_info=True,
+            )
+            if status_code in (429, 403):
+                raise SourceBlockedError(
+                    "Доступ к сайту запрещен или превышено разрешенных запросов",
+                    code_response=status_code,
+                ) from e
+
+            return None
+
     def _get_search_page_html(self) -> Iterator[str]:
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
         for filter_vacancy in self._search_queries:
