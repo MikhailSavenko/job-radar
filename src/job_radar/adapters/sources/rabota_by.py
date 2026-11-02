@@ -43,6 +43,7 @@ class RabotaBySource(VacancySourcePort):
             response.raise_for_status()
 
             html = response.text
+            self._validate_html(html)
             return html
 
         except httpx.RequestError:
