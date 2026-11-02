@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import httpx
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
+from job_radar.adapters.http_client import request_page_with_retry
 from job_radar.domain.exceptions import SourceBlockedError
 from job_radar.domain.vacancy import Vacancy
 from job_radar.ports.vacancy_source import VacancySourcePort
@@ -25,11 +26,20 @@ class RabotaBySource(VacancySourcePort):
 
     def _get_search_page_html(self) -> Iterator[str]:
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
-
         for filter_vacancy in self._search_queries:
+            url = self._search_vacancy + filter_vacancy
+
             try:
-                response = self._client.get(self._search_vacancy + filter_vacancy)
+                response = request_page_with_retry(
+                    client=self._client, url=url, method="GET", attempts=3
+                )
                 response.raise_for_status()
+            except (httpx.TimeoutException, httpx.TransportError):
+                logger.error(
+                    "Сетевой сбой при запросе %s после всех попыток", url, exc_info=True
+                )
+                continue
+
             except httpx.HTTPStatusError as e:
                 status_code = e.response.status_code
                 logger.error(
@@ -43,9 +53,11 @@ class RabotaBySource(VacancySourcePort):
                         "Доступ к сайту запрещен или превышено разрешенных запросов",
                         code_response=status_code,
                     ) from e
+
+                continue
+
             else:
-                html = response.text
-                yield html
+                yield response.text
 
     def _clear_url(self, url: str) -> tuple[str, str] | None:
         """Достаем external_id из ссылки вакансии и создаем чистую ссылку вакансии"""
