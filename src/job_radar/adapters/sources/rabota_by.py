@@ -24,6 +24,17 @@ class RabotaBySource(VacancySourcePort):
         self._search_queries = search_queries
         self._vacancy = "https://rabota.by/vacancy/"
 
+    def _validate_html(self, html: str) -> None:
+        parser = LexborHTMLParser(html)
+        node_root: LexborNode | None = parser.css_first("#HH-React-Root")
+
+        if not node_root or node_root.attributes.get("data-ssr-status") != "success":
+            raise SourceBlockedError(
+                "Капча или блокировка источника (ошибка SSR статуса).",
+                code_response=200,
+            )
+        return None
+
     def _download_page(self, url: str) -> str | None:
         try:
             response = request_page_with_retry(
@@ -104,15 +115,6 @@ class RabotaBySource(VacancySourcePort):
         clear_urls = {}
 
         parser = LexborHTMLParser(html)
-
-        # тут делаем проверку на капчу
-        node_root: LexborNode | None = parser.css_first("#HH-React-Root")
-
-        if not node_root or node_root.attributes.get("data-ssr-status") != "success":
-            raise SourceBlockedError(
-                "Капча или блокировка источника (ошибка SSR статуса).",
-                code_response=200,
-            )
 
         nodes: list[LexborNode] = parser.css("a[data-qa=serp-item__title]")
 
