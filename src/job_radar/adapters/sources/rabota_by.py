@@ -20,11 +20,19 @@ class RabotaBySource(VacancySourcePort):
         search_queries: list[str],
     ) -> None:
         self._client = client
-        self._search_vacancy = "https://rabota.by/search/vacancy?"
+        self._search_vacancy = "https://rabota.by/search/vacancy?items_on_page=100&"
         self._search_queries = search_queries
         self._vacancy = "https://rabota.by/vacancy/"
 
+    def _have_next_page(self, html: str) -> LexborNode | None:
+        """Ищет на странице тег пагинации"""
+        parser = LexborHTMLParser(html)
+        node: LexborNode | None = parser.css_first("nav[data-qa=pager-block]")
+
+        return node
+
     def _validate_html(self, html: str) -> None:
+        """Страница с вакансиями или мы словили капчу"""
         parser = LexborHTMLParser(html)
         node_root: LexborNode | None = parser.css_first("#HH-React-Root")
 
@@ -36,6 +44,7 @@ class RabotaBySource(VacancySourcePort):
         return None
 
     def _download_page(self, url: str) -> str | None:
+        """Скачиваем страницу по url"""
         try:
             response = request_page_with_retry(
                 client=self._client, url=url, method="GET", attempts=3
