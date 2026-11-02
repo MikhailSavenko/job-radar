@@ -28,7 +28,10 @@ def request_page_with_retry(
     for attempt in range(1, attempts + 1):
         try:
             response = client.request(method=method, url=url, **kw)
-        except (httpx.TimeoutException, httpx.TransportError):
+        except httpx.RequestError as e:
+            if not isinstance(e, (httpx.TimeoutException, httpx.TransportError)):
+                raise
+
             if attempt == attempts:
                 raise
 

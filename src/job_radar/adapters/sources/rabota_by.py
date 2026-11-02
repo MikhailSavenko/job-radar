@@ -34,10 +34,8 @@ class RabotaBySource(VacancySourcePort):
                     client=self._client, url=url, method="GET", attempts=3
                 )
                 response.raise_for_status()
-            except (httpx.TimeoutException, httpx.TransportError):
-                logger.error(
-                    "Сетевой сбой при запросе %s после всех попыток", url, exc_info=True
-                )
+            except httpx.RequestError:
+                logger.error("Сетевой сбой при запросе %s", url, exc_info=True)
                 continue
 
             except httpx.HTTPStatusError as e:
