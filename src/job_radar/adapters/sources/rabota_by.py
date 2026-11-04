@@ -24,12 +24,22 @@ class RabotaBySource(VacancySourcePort):
         self._search_queries = search_queries
         self._vacancy = "https://rabota.by/vacancy/"
 
-    def _have_next_page(self, html: str) -> LexborNode | None:
-        """Ищет на странице тег пагинации"""
+    def _max_index_next_page(self, html: str) -> int:
+        """Ищет на странице тег пагинации, если есть вернет количество страниц"""
         parser = LexborHTMLParser(html)
-        node: LexborNode | None = parser.css_first("nav[data-qa=pager-block]")
 
-        return node
+        pager_block: LexborNode | None = parser.css_first("nav[data-qa=pager-block]")
+        if not pager_block:
+            return 0
+
+        pages = []
+        node_pages = pager_block.css("a[data-qa=pager-page]")
+        for node in node_pages:
+            text = node.text(strip=True)
+            if text.isdigit():
+                pages.append(int(text))
+
+        return max(pages) if pages else 0
 
     def _validate_html(self, html: str) -> None:
         """Страница с вакансиями или мы словили капчу"""
@@ -78,17 +88,22 @@ class RabotaBySource(VacancySourcePort):
     def _get_search_page_html(self) -> Iterator[str]:
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
         for filter_vacancy in self._search_queries:
-            url = self._search_vacancy + filter_vacancy
-            page = 0
-            while url:
+            base_url = self._search_vacancy + filter_vacancy
+
+            first_html = self._download_page(base_url)
+
+            if not first_html:
+                continue
+
+            yield first_html
+
+            max_page = self._max_index_next_page(first_html)
+            for page in range(1, max_page):
+                url = f"{base_url}&page={page}"
                 html = self._download_page(url)
-                if not html:
-                    break
 
-                yield html
-
-                if self._have_next_page(html):
-                    url = url + f"&page={page + 1}"
+                if html:
+                    yield html
 
     def _clear_url(self, url: str) -> tuple[str, str] | None:
         """Достаем external_id из ссылки вакансии и создаем чистую ссылку вакансии"""
