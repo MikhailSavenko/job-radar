@@ -1,6 +1,8 @@
 import logging
+import random
 import re
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser, LexborNode
@@ -18,11 +20,15 @@ class RabotaBySource(VacancySourcePort):
         self,
         client: httpx.Client,
         search_queries: list[str],
+        sleep_func: Callable[[], None] | None = None,
     ) -> None:
         self._client = client
         self._search_vacancy = "https://rabota.by/search/vacancy?items_on_page=100&"
         self._search_queries = search_queries
         self._vacancy = "https://rabota.by/vacancy/"
+        self._sleep_func = sleep_func or (
+            lambda: time.sleep(0.5 + random.random() * 2.5)
+        )
 
     def _max_index_next_page(self, html: str) -> int:
         """Ищет на странице тег пагинации, если есть вернет количество страниц"""
@@ -56,6 +62,7 @@ class RabotaBySource(VacancySourcePort):
     def _download_page(self, url: str) -> str | None:
         """Скачиваем страницу по url"""
         try:
+            self._sleep_func()
             response = request_page_with_retry(
                 client=self._client, url=url, method="GET", attempts=3
             )
