@@ -48,3 +48,12 @@ def request_page_with_retry(
         return response
 
     raise httpx.ConnectError("Не удалось получить ответ от страницы")
+
+
+def create_scrapper_client(timeout_seconds: int = 10) -> httpx.Client:
+    """Фабрика для создания и настройки HTTP-клиента под парсинг.
+
+    Задает дефолтные заголовки из .env, чтобы прикидываться браузером (User-Agent),
+    и выставляет безопасные таймауты.
+    """
+    raise NotImplementedError("Метод создания клиента еще не реализован")
