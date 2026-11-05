@@ -78,18 +78,19 @@ class RabotaBySource(VacancySourcePort):
 
         except httpx.HTTPStatusError as e:
             status_code = e.response.status_code
+            if status_code in (429, 403):
+                raise SourceBlockedError(
+                    "Доступ к сайту запрещен или превышено количество "
+                    "разрешенных запросов",
+                    code_response=status_code,
+                ) from e
+
             logger.error(
                 "Ошибка при попытке получения страницы "
                 "вакансий по фильтрам. СТАТУС: %i",
                 status_code,
                 exc_info=True,
             )
-            if status_code in (429, 403):
-                raise SourceBlockedError(
-                    "Доступ к сайту запрещен или превышено разрешенных запросов",
-                    code_response=status_code,
-                ) from e
-
             return None
 
     def _get_search_page_html(self) -> Iterator[str]:
