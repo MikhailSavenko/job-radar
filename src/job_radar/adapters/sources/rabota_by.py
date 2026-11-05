@@ -23,9 +23,10 @@ class RabotaBySource(VacancySourcePort):
         sleep_func: Callable[[], None] | None = None,
     ) -> None:
         self._client = client
-        self._search_vacancy = "https://rabota.by/search/vacancy?items_on_page=100&"
-        self._search_queries = search_queries
+        self._search_vacancy = "https://rabota.by/search/vacancy"
         self._vacancy = "https://rabota.by/vacancy/"
+        self._search_queries = search_queries
+        self._items_on_page = "items_on_page=100"
         self._sleep_func = sleep_func or (
             lambda: time.sleep(0.5 + random.random() * 2.5)
         )
@@ -93,10 +94,23 @@ class RabotaBySource(VacancySourcePort):
             )
             return None
 
+    def _create_url_search_vacancy_with_filters(self, filters: str) -> str:
+        """Получаем строку с фильтрами для посика вакансий,
+        очищаем ее, добавляем дефолт фильтры возвращаем строку url"""
+        filters = (
+            filters.removeprefix("?")
+            .removeprefix("&")
+            .removesuffix("&")
+            .removesuffix("?")
+        )
+        return f"{self._search_vacancy}?{filters}&{self._items_on_page}"
+
     def _get_search_page_html(self) -> Iterator[str]:
         """Получаем html страницы с вакансиями по фильтрам одну за одной"""
         for filter_vacancy in self._search_queries:
-            base_url = self._search_vacancy + filter_vacancy
+            base_url = self._create_url_search_vacancy_with_filters(
+                filters=filter_vacancy
+            )
 
             first_html = self._download_page(base_url)
 
