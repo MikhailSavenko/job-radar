@@ -136,6 +136,7 @@ class RabotaBySource(VacancySourcePort):
 
             return external_id, clear_url
 
+        logger.warning("Не удалось извлечь external_id. Неверный формат URL: %s", url)
         return None
 
     def _parse_urls(self, html: str) -> dict[str, str]:
