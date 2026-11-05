@@ -14,3 +14,12 @@ class VacancySourcePort(Protocol):
             Объекты валидированных вакансий доменной модели.
         """
         ...
+
+    def fetch_urls(self) -> dict[str, str]:
+        """Получаем ссылки релевантных вакансий без дублей.
+
+        Returns:
+            dict[str, str]: Словарь, где ключ — external_id,
+            значение — чистый URL вакансии.
+        """
+        ...
