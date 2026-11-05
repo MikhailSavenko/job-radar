@@ -24,7 +24,7 @@ class RabotaBySource(VacancySourcePort):
     ) -> None:
         self._client = client
         self._search_vacancy = "https://rabota.by/search/vacancy"
-        self._vacancy = "https://rabota.by/vacancy/"
+        self._vacancy = "https://rabota.by/vacancy"
         self._search_queries = search_queries
         self._items_on_page = "items_on_page=100"
         self._sleep_func = sleep_func or (
@@ -132,7 +132,7 @@ class RabotaBySource(VacancySourcePort):
         match = re.search(r"/vacancy/(\d+)", url)
         if match:
             external_id = match.group(1)
-            clear_url = self._vacancy + external_id
+            clear_url = f"{self._vacancy}/{external_id}"
 
             return external_id, clear_url
 
