@@ -1,0 +1,34 @@
+import pytest
+
+from job_radar.adapters.sources.rabota_by import RabotaBySource
+
+
+@pytest.mark.parametrize(
+    ("raw_url", "expected_answer"),
+    [
+        (
+            "https://rabota.by/vacancy/139281848?query=python&hhtmFrom=vacancy_search_list",
+            ("139281848", "https://rabota.by/vacancy/139281848"),
+        ),
+        (
+            "https://rabota.by/vacancy/139309919?query=python&hhtmFrom=vacancy_search_list",
+            ("139309919", "https://rabota.by/vacancy/139309919"),
+        ),
+        (
+            "https://hh.ru/vacancy/138447495?query=python",
+            ("138447495", "https://rabota.by/vacancy/138447495"),
+        ),
+        (
+            "https://hh.ru/vacancy/138447496?query=python",
+            ("138447496", "https://rabota.by/vacancy/138447496"),
+        ),
+        (
+            "https://hh.ru/vacancy/139304499?query=python",
+            ("139304499", "https://rabota.by/vacancy/139304499"),
+        ),
+    ],
+)
+def test_clear_url(
+    rabota_by_source: RabotaBySource, raw_url: str, expected_answer: tuple[str, str]
+) -> None:
+    assert rabota_by_source._clear_url(raw_url) == expected_answer
