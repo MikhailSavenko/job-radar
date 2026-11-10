@@ -37,7 +37,6 @@ def test_clear_url(
 def test_parse_urls(
     rabota_by_source: RabotaBySource, search_single_page_9_vacancies_html: str
 ) -> None:
-
     result = rabota_by_source._parse_urls(search_single_page_9_vacancies_html)
 
     assert len(result) == 9
