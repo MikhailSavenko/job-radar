@@ -32,3 +32,15 @@ def test_clear_url(
     rabota_by_source: RabotaBySource, raw_url: str, expected_answer: tuple[str, str]
 ) -> None:
     assert rabota_by_source._clear_url(raw_url) == expected_answer
+
+
+def test_parse_urls(
+    rabota_by_source: RabotaBySource, search_single_page_9_vacancies_html: str
+) -> None:
+
+    result = rabota_by_source._parse_urls(search_single_page_9_vacancies_html)
+
+    assert len(result) == 9
+    assert isinstance(result, dict)
+    assert "139132937" in result
+    assert result["139132937"] == "https://rabota.by/vacancy/139132937"

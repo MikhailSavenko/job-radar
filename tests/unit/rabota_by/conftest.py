@@ -9,22 +9,22 @@ FIXTURE_DIR = Path(__file__).parent.parent.parent.resolve() / "fixtures" / "rabo
 
 
 @pytest.fixture(scope="session")
-def rabotaby_single_page_html() -> str:
+def search_single_page_9_vacancies_html() -> str:
     return (FIXTURE_DIR / "search_single_page_9_vacancies.html").read_text(
         encoding="utf-8"
     )
 
 
 @pytest.fixture(scope="session")
-def rabotaby_page_with_pagination2() -> str:
+def search_page_with_pagination_2_p_first_html() -> str:
     return (FIXTURE_DIR / "search_with_pagination_2_pages.html").read_text(
         encoding="utf-8"
     )
 
 
 @pytest.fixture(scope="session")
-def rabotaby_capcha() -> str:
-    return (FIXTURE_DIR / "capcha_rabotaby.html").read_text(encoding="utf-8")
+def get_capcha_html() -> str:
+    return (FIXTURE_DIR / "capcha.html").read_text(encoding="utf-8")
 
 
 @pytest.fixture
