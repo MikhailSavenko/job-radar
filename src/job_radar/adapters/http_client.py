@@ -4,6 +4,8 @@ from typing import Any
 
 import httpx
 
+from job_radar.config import get_settings
+
 
 def request_page_with_retry(
     client: httpx.Client, url: str, method: str, attempts: int = 3, **kw: Any
@@ -50,10 +52,22 @@ def request_page_with_retry(
     raise httpx.ConnectError("Не удалось получить ответ от страницы")
 
 
-def create_scrapper_client(timeout_seconds: int = 10) -> httpx.Client:
+def create_scrapper_client(timeout_seconds: int | float = 10.0) -> httpx.Client:
     """Фабрика для создания и настройки HTTP-клиента под парсинг.
 
     Задает дефолтные заголовки из .env, чтобы прикидываться браузером (User-Agent),
     и выставляет безопасные таймауты.
     """
-    raise NotImplementedError("Метод создания клиента еще не реализован")
+    settings = get_settings()
+
+    headers = {
+        "User-Agent": settings.user_agent,
+        "Accept": settings.accept,
+        "Accept-Language": settings.accept_language,
+    }
+
+    client = httpx.Client(
+        timeout=timeout_seconds, headers=headers, follow_redirects=True
+    )
+
+    return client
