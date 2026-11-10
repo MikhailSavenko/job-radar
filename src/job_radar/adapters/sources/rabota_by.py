@@ -32,7 +32,15 @@ class RabotaBySource(VacancySourcePort):
         )
 
     def _max_index_next_page(self, html: str) -> int:
-        """Ищет на странице тег пагинации, если есть вернет количество страниц"""
+        """Определяет общее количество страниц выдачи по блоку пагинации в HTML.
+
+        Args:
+            html: Сырой HTML-код страницы с результатами поиска.
+
+        Returns:
+            int: Максимальный номер страницы из пагинатора или 0,
+            если блок пагинации отсутствует.
+        """
         parser = LexborHTMLParser(html)
 
         pager_block: LexborNode | None = parser.css_first("nav[data-qa=pager-block]")
@@ -49,7 +57,15 @@ class RabotaBySource(VacancySourcePort):
         return max(pages) if pages else 0
 
     def _validate_html(self, html: str) -> None:
-        """Страница с вакансиями или мы словили капчу"""
+        """Проверяет, что HTML содержит успешный SSR-рендер страницы, а не капчу.
+
+        Args:
+            html: Сырой HTML-код ответа сервера.
+
+        Raises:
+            SourceBlockedError: Если корневой узел #HH-React-Root отсутствует
+            или его атрибут data-ssr-status не равен 'success'.
+        """
         parser = LexborHTMLParser(html)
         node_root: LexborNode | None = parser.css_first("#HH-React-Root")
 
@@ -61,7 +77,19 @@ class RabotaBySource(VacancySourcePort):
         return None
 
     def _download_page(self, url: str) -> str | None:
-        """Скачиваем страницу по url"""
+        """Загружает HTML-страницу с задержкой, ретраями и проверкой ответа.
+
+        Args:
+            url: Целевой URL-адрес страницы.
+
+        Returns:
+            str | None: HTML-код страницы или None при сетевой ошибке
+            или статусе ответа, отличном от 2xx (кроме 403 и 429).
+
+        Raises:
+            SourceBlockedError: При получении ответа со статусом 403 или 429
+            (а также при обнаружении капчи в _validate_html).
+        """
         try:
             self._sleep_func()
             response = request_page_with_retry(
@@ -95,8 +123,14 @@ class RabotaBySource(VacancySourcePort):
             return None
 
     def _create_url_search_vacancy_with_filters(self, filters: str) -> str:
-        """Получаем строку с фильтрами для посика вакансий,
-        очищаем ее, добавляем дефолт фильтры возвращаем строку url"""
+        """Формирует URL для поиска вакансий с заданными фильтрами и лимитом выдачи.
+
+        Args:
+            filters: Строка GET-параметров фильтрации.
+
+        Returns:
+            str: Полный URL поисковой выдачи с очищенными параметрами.
+        """
         filters = (
             filters.removeprefix("?")
             .removeprefix("&")
@@ -106,7 +140,11 @@ class RabotaBySource(VacancySourcePort):
         return f"{self._search_vacancy}?{filters}&{self._items_on_page}"
 
     def _get_search_page_html(self) -> Iterator[str]:
-        """Получаем html страницы с вакансиями по фильтрам одну за одной"""
+        """Постранично загружает HTML-страницы выдачи по всем поисковым запросам.
+
+        Yields:
+            str: Сырой HTML-код очередной страницы с результатами поиска.
+        """
         for filter_vacancy in self._search_queries:
             base_url = self._create_url_search_vacancy_with_filters(
                 filters=filter_vacancy
@@ -128,7 +166,15 @@ class RabotaBySource(VacancySourcePort):
                     yield html
 
     def _clear_url(self, url: str) -> tuple[str, str] | None:
-        """Достаем external_id из ссылки вакансии и создаем чистую ссылку вакансии"""
+        """Извлекает ID вакансии и формирует нормализованный URL.
+
+        Args:
+            url: Исходная ссылка на вакансию (может содержать GET-параметры).
+
+        Returns:
+            tuple[str, str] | None: Кортеж (external_id, clear_url) или None,
+            если идентификатор вакансии не найден.
+        """
         match = re.search(r"/vacancy/(\d+)", url)
         if match:
             external_id = match.group(1)
@@ -140,8 +186,14 @@ class RabotaBySource(VacancySourcePort):
         return None
 
     def _parse_urls(self, html: str) -> dict[str, str]:
-        """Парсит страницу, ищет ссылки на вакансии и очищает их,
-        дедубликация за счет dict"""
+        """Извлекает из HTML и очищает уникальные ссылки на вакансии.
+
+        Args:
+            html: Сырой HTML-код страницы с результатами поиска.
+
+        Returns:
+            dict[str, str]: Словарь формата {external_id: clear_url}.
+        """
         clear_urls = {}
 
         parser = LexborHTMLParser(html)
@@ -156,7 +208,11 @@ class RabotaBySource(VacancySourcePort):
         return clear_urls
 
     def fetch_urls(self) -> dict[str, str]:
-        """Получаем ссылки релевантных вакансий без дублей"""
+        """Собирает уникальные ссылки на вакансии по всем поисковым запросам.
+
+        Returns:
+            dict[str, str]: Словарь формата {external_id: url} без дубликатов.
+        """
         urls_with_external_id = {}
 
         for html in self._get_search_page_html():
