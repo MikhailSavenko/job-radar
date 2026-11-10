@@ -43,3 +43,12 @@ def test_parse_urls(
     assert isinstance(result, dict)
     assert "139132937" in result
     assert result["139132937"] == "https://rabota.by/vacancy/139132937"
+
+
+def test_max_index_next_page(
+    rabota_by_source: RabotaBySource, search_page_with_pagination_2_p_first_html: str
+) -> None:
+    max_index = rabota_by_source._max_index_next_page(
+        search_page_with_pagination_2_p_first_html
+    )
+    assert max_index == 2
