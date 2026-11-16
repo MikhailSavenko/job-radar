@@ -57,3 +57,15 @@ def test_request_page_with_retry_client_error_no_retry(
 
     assert result == expected_response
     mock_client.request.assert_called_once()
+
+
+def test_request_page_with_retry_non_retryable_errors_raise_immediately(
+    mock_client: MagicMock,
+) -> None:
+    mock_client.request.side_effect = httpx.TooManyRedirects("Too many redirect")
+
+    with pytest.raises(httpx.TooManyRedirects):
+        request_page_with_retry(
+            client=mock_client, url="https://rabota.by", method="GET", attempts=3
+        )
+    mock_client.request.assert_called_once()
