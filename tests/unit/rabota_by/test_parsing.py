@@ -50,7 +50,7 @@ def test_parse_urls(
     result = rabota_by_source._parse_urls(search_single_page_9_vacancies_html)
 
     assert isinstance(result, dict)
-    assert len(result) > 0
+    assert len(result) == 9
 
     target_id = "139132937"
     assert target_id in result
