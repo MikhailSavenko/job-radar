@@ -57,10 +57,19 @@ def test_parse_urls(
     assert result[target_id] == f"https://rabota.by/vacancy/{target_id}"
 
 
+@pytest.mark.parametrize(
+    ("fixture_name", "max_index"),
+    [
+        ("search_page_with_pagination_2_p_first_html", 2),
+        ("search_single_page_9_vacancies_html", 0),
+    ],
+)
 def test_max_index_next_page(
-    rabota_by_source: RabotaBySource, search_page_with_pagination_2_p_first_html: str
+    rabota_by_source: RabotaBySource,
+    request: pytest.FixtureRequest,
+    fixture_name: str,
+    max_index: int,
 ) -> None:
-    max_index = rabota_by_source._max_index_next_page(
-        search_page_with_pagination_2_p_first_html
-    )
-    assert max_index == 2
+    search_page = request.getfixturevalue(fixture_name)
+    max_index_result = rabota_by_source._max_index_next_page(search_page)
+    assert max_index_result == max_index
