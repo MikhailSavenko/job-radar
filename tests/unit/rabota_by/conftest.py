@@ -35,3 +35,21 @@ def get_vacancy_page() -> str:
 @pytest.fixture
 def rabota_by_source(mock_client: MagicMock) -> RabotaBySource:
     return RabotaBySource(client=mock_client, search_queries=["text=pytest"])
+
+
+@pytest.fixture
+def request_retry_mock(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(
+        "job_radar.adapters.sources.rabota_by.request_page_with_retry", mock
+    )
+    return mock
+
+
+@pytest.fixture
+def validate_html_mock(
+    rabota_by_source: RabotaBySource, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
+    mock = MagicMock()
+    monkeypatch.setattr(rabota_by_source, "_validate_html", mock)
+    return mock
