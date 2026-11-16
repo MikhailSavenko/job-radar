@@ -1,6 +1,10 @@
+from contextlib import AbstractContextManager, nullcontext
+from typing import Any
+
 import pytest
 
 from job_radar.adapters.sources.rabota_by import RabotaBySource
+from job_radar.domain.exceptions import SourceBlockedError
 
 
 @pytest.mark.parametrize(
@@ -73,3 +77,24 @@ def test_max_index_next_page(
     search_page = request.getfixturevalue(fixture_name)
     max_index_result = rabota_by_source._max_index_next_page(search_page)
     assert max_index_result == max_index
+
+
+@pytest.mark.parametrize(
+    ("fixture_name", "expectation"),
+    [
+        ("search_single_page_9_vacancies_html", nullcontext()),
+        ("get_vacancy_page", nullcontext()),
+        ("get_capcha_html", pytest.raises(SourceBlockedError)),
+    ],
+)
+def test_validate_html(
+    rabota_by_source: RabotaBySource,
+    request: pytest.FixtureRequest,
+    fixture_name: str,
+    expectation: AbstractContextManager[Any],
+) -> None:
+
+    html = request.getfixturevalue(fixture_name)
+
+    with expectation:
+        rabota_by_source._validate_html(html)
