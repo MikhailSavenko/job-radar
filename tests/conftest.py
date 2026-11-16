@@ -15,3 +15,8 @@ def fixture_dels_cache_settings() -> None:
 def mock_client() -> MagicMock:
     mock_client = MagicMock(spec=httpx.Client)
     return mock_client
+
+
+@pytest.fixture
+def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("time.sleep", lambda _: None)
