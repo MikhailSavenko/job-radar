@@ -42,3 +42,18 @@ def test_request_page_with_retry_success_after_error(
     )
     assert result == expected_response
     assert mock_client.request.call_count == 2
+
+
+@pytest.mark.parametrize("status_code", [400, 403, 404, 429])
+def test_request_page_with_retry_client_error_no_retry(
+    mock_client: MagicMock, status_code: int
+) -> None:
+    expected_response = httpx.Response(status_code=status_code, text="Client Error")
+    mock_client.request.return_value = expected_response
+
+    result = request_page_with_retry(
+        client=mock_client, url="https://rabota.by", method="GET", attempts=3
+    )
+
+    assert result == expected_response
+    mock_client.request.assert_called_once()
