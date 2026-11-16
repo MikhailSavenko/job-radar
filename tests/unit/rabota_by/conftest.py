@@ -33,11 +33,5 @@ def get_vacancy_page() -> str:
 
 
 @pytest.fixture
-def mock_client() -> MagicMock:
-    mock_client = MagicMock()
-    return mock_client
-
-
-@pytest.fixture
 def rabota_by_source(mock_client: MagicMock) -> RabotaBySource:
     return RabotaBySource(client=mock_client, search_queries=["text=pytest"])
