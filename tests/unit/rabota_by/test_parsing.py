@@ -26,10 +26,20 @@ from job_radar.adapters.sources.rabota_by import RabotaBySource
             "https://hh.ru/vacancy/139304499?query=python",
             ("139304499", "https://rabota.by/vacancy/139304499"),
         ),
+        (
+            "https://hh.ru/vacancy?query=python",
+            None,
+        ),
+        (
+            "https://hh.ru/vacancy/139281848",
+            ("139281848", "https://rabota.by/vacancy/139281848"),
+        ),
     ],
 )
 def test_clear_url(
-    rabota_by_source: RabotaBySource, raw_url: str, expected_answer: tuple[str, str]
+    rabota_by_source: RabotaBySource,
+    raw_url: str,
+    expected_answer: tuple[str, str] | None,
 ) -> None:
     assert rabota_by_source._clear_url(raw_url) == expected_answer
 
