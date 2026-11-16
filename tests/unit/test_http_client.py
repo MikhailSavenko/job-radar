@@ -69,3 +69,19 @@ def test_request_page_with_retry_non_retryable_errors_raise_immediately(
             client=mock_client, url="https://rabota.by", method="GET", attempts=3
         )
     mock_client.request.assert_called_once()
+
+
+def test_request_page_with_retry_5xx_exhausted_returns_response(
+    mock_client: MagicMock, no_sleep: None
+) -> None:
+    attempts = 3
+    response_503 = httpx.Response(status_code=503, text="Service Unavailable")
+
+    mock_client.request.return_value = response_503
+
+    result = request_page_with_retry(
+        client=mock_client, url="https://rabota.by", method="GET", attempts=attempts
+    )
+
+    assert result == response_503
+    assert mock_client.request.call_count == attempts
