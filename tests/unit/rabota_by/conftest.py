@@ -59,3 +59,8 @@ def validate_html_mock(
 def response_mock() -> MagicMock:
     mock_response = MagicMock()
     return mock_response
+
+
+@pytest.fixture
+def get_some_url() -> str:
+    return "https://hh.ru/vacancy/139304499"

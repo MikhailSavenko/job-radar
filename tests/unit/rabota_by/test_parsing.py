@@ -1,7 +1,9 @@
+import logging
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
 from job_radar.adapters.sources.rabota_by import RabotaBySource
@@ -107,18 +109,39 @@ def test_download_page_return_html_by_url(
     request_retry_mock: MagicMock,
     response_mock: MagicMock,
     get_vacancy_page: str,
+    get_some_url: str,
     no_sleep: None,
 ) -> None:
-    url = "https://hh.ru/vacancy/139304499"
 
     response_mock.text = get_vacancy_page
     request_retry_mock.return_value = response_mock
 
-    result = rabota_by_source._download_page(url=url)
+    result = rabota_by_source._download_page(url=get_some_url)
 
     assert result == get_vacancy_page
 
     validate_html_mock.assert_called_once_with(get_vacancy_page)
     request_retry_mock.assert_called_once()
 
-    assert url in str(request_retry_mock.call_args)
+    assert get_some_url in str(request_retry_mock.call_args)
+
+
+def test_download_page_request_error(
+    rabota_by_source: RabotaBySource,
+    validate_html_mock: MagicMock,
+    request_retry_mock: MagicMock,
+    get_some_url: str,
+    caplog: pytest.LogCaptureFixture,
+    no_sleep: None,
+) -> None:
+
+    request_retry_mock.side_effect = httpx.RequestError("Request Error")
+    with caplog.at_level(logging.ERROR):
+        result = rabota_by_source._download_page(url=get_some_url)
+
+    assert result is None
+    validate_html_mock.assert_not_called()
+
+    assert len(caplog.records) == 1, "No log when raise RequestError."
+    assert caplog.records[0].levelno == logging.ERROR
+    assert get_some_url in caplog.records[0].message
