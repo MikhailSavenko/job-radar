@@ -53,3 +53,9 @@ def validate_html_mock(
     mock = MagicMock()
     monkeypatch.setattr(rabota_by_source, "_validate_html", mock)
     return mock
+
+
+@pytest.fixture
+def response_mock() -> MagicMock:
+    mock_response = MagicMock()
+    return mock_response

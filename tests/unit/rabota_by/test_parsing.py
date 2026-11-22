@@ -1,5 +1,6 @@
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -98,3 +99,26 @@ def test_validate_html(
 
     with expectation:
         rabota_by_source._validate_html(html)
+
+
+def test_download_page_return_html_by_url(
+    rabota_by_source: RabotaBySource,
+    validate_html_mock: MagicMock,
+    request_retry_mock: MagicMock,
+    response_mock: MagicMock,
+    get_vacancy_page: str,
+    no_sleep: None,
+) -> None:
+    url = "https://hh.ru/vacancy/139304499"
+
+    response_mock.text = get_vacancy_page
+    request_retry_mock.return_value = response_mock
+
+    result = rabota_by_source._download_page(url=url)
+
+    assert result == get_vacancy_page
+
+    validate_html_mock.assert_called_once_with(get_vacancy_page)
+    request_retry_mock.assert_called_once()
+
+    assert url in str(request_retry_mock.call_args)
