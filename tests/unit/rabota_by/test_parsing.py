@@ -145,3 +145,26 @@ def test_download_page_request_error(
     assert len(caplog.records) == 1, "No log when raise RequestError."
     assert caplog.records[0].levelno == logging.ERROR
     assert get_some_url in caplog.records[0].message
+
+
+@pytest.mark.parametrize("status", (429, 403))
+def test_download_page_response_429_403(
+    status: int,
+    rabota_by_source: RabotaBySource,
+    validate_html_mock: MagicMock,
+    request_retry_mock: MagicMock,
+    response_mock: MagicMock,
+    request_mock: MagicMock,
+    get_some_url: str,
+    no_sleep: None,
+) -> None:
+
+    response_mock.status_code = status
+    request_retry_mock.side_effect = httpx.HTTPStatusError(
+        request=request_mock, message="Source Block Status", response=response_mock
+    )
+
+    with pytest.raises(SourceBlockedError):
+        rabota_by_source._download_page(get_some_url)
+
+    validate_html_mock.assert_not_called()
