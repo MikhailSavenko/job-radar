@@ -3,6 +3,8 @@ import random
 import re
 import time
 from collections.abc import Callable, Iterator
+from typing import Any
+from urllib.parse import parse_qs, urlencode
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser, LexborNode
@@ -26,7 +28,17 @@ class RabotaBySource(VacancySourcePort):
         self._search_vacancy = "https://rabota.by/search/vacancy"
         self._vacancy = "https://rabota.by/vacancy"
         self._search_queries = search_queries
-        self._items_on_page = "items_on_page=100"
+        self._ALLOWED_FILTER_KEYS = {
+            "text",
+            "area",
+            "experience",
+            "search_field",
+            "work_format",
+        }
+        self._DEFAULT_FILTER_PARAMS = {
+            "items_on_page": 100,
+            "enable_snippets": "false",  # подсветка слов по поиску
+        }
         self._sleep_func = sleep_func or (
             lambda: time.sleep(0.5 + random.random() * 2.5)
         )
@@ -131,13 +143,20 @@ class RabotaBySource(VacancySourcePort):
         Returns:
             str: Полный URL поисковой выдачи с очищенными параметрами.
         """
-        filters = (
-            filters.removeprefix("?")
-            .removeprefix("&")
-            .removesuffix("&")
-            .removesuffix("?")
-        )
-        return f"{self._search_vacancy}?{filters}&{self._items_on_page}"
+
+        query_part = (filters or "").split("?", 1)[-1]
+        raw_params = parse_qs(query_part, keep_blank_values=False)
+
+        clean_params: dict[str, Any] = {
+            key: values
+            for key, values in raw_params.items()
+            if key in self._ALLOWED_FILTER_KEYS
+        }
+        clean_params.update(self._DEFAULT_FILTER_PARAMS)
+
+        clean_query = urlencode(clean_params, doseq=True)
+
+        return f"{self._search_vacancy}?{clean_query}"
 
     def _get_search_page_html(self) -> Iterator[str]:
         """Постранично загружает HTML-страницы выдачи по всем поисковым запросам.
