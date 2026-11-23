@@ -2,6 +2,7 @@ import logging
 from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 from unittest.mock import MagicMock
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -194,3 +195,74 @@ def test_download_page_response_4xx_5xx(
 
     assert len(caplog.records) == 1, "No log when raise HTTPStatusError."
     assert caplog.records[0].levelno == logging.ERROR
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected_params"),
+    [
+        # 1. Валидный запрос + проверка перезаписи enable_snippets=true -> false
+        # и нескольких experience
+        (
+            "area=16&search_field=name&enable_snippets=true&text=python&experience=noExperience&experience=between1And3",
+            {
+                "area": ["16"],
+                "search_field": ["name"],
+                "text": ["python"],
+                "experience": ["noExperience", "between1And3"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+            },
+        ),
+        # 2. Полный URL с лишними метками из браузера
+        (
+            "https://rabota.by?area=1002&text=python",
+            {
+                "text": ["python"],
+                "area": ["1002"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+            },
+        ),
+        # 3. Кириллица, пробелы (parse_qs сам декодирует их обратно в читаемый вид)
+        (
+            "text=Python разработчик&work_format=REMOTE",
+            {
+                "text": ["Python разработчик"],
+                "work_format": ["REMOTE"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+            },
+        ),
+        # 4. Пустые значения и неизвестные ключи
+        (
+            "text=python&area=&unknown_key=123",
+            {
+                "text": ["python"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+            },
+        ),
+        # 5. Полностью пустая строка или мусор
+        (
+            "",
+            {
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+            },
+        ),
+    ],
+)
+def test_create_url_vacancy_with_filters(
+    rabota_by_source: RabotaBySource,
+    filters: str,
+    expected_params: dict[str, list[str]],
+) -> None:
+
+    result = rabota_by_source._create_url_search_vacancy_with_filters(filters)
+    parsed = urlparse(result)
+
+    assert (
+        f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+        == "https://rabota.by/search/vacancy"
+    )
+    assert parse_qs(parsed.query) == expected_params
