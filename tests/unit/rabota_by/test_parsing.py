@@ -200,9 +200,7 @@ def test_download_page_response_4xx_5xx(
 @pytest.mark.parametrize(
     ("filters", "expected_params"),
     [
-        # 1. Валидный запрос + проверка перезаписи enable_snippets=true -> false
-        # и нескольких experience
-        (
+        pytest.param(
             "area=16&search_field=name&enable_snippets=true&text=python&experience=noExperience&experience=between1And3",
             {
                 "area": ["16"],
@@ -212,9 +210,9 @@ def test_download_page_response_4xx_5xx(
                 "items_on_page": ["100"],
                 "enable_snippets": ["false"],
             },
+            id="basic_filters_with_multiple_experience",
         ),
-        # 2. Полный URL с лишними метками из браузера
-        (
+        pytest.param(
             "https://rabota.by?area=1002&text=python",
             {
                 "text": ["python"],
@@ -222,9 +220,9 @@ def test_download_page_response_4xx_5xx(
                 "items_on_page": ["100"],
                 "enable_snippets": ["false"],
             },
+            id="full_url_input",
         ),
-        # 3. Кириллица, пробелы (parse_qs сам декодирует их обратно в читаемый вид)
-        (
+        pytest.param(
             "text=Python разработчик&work_format=REMOTE",
             {
                 "text": ["Python разработчик"],
@@ -232,23 +230,53 @@ def test_download_page_response_4xx_5xx(
                 "items_on_page": ["100"],
                 "enable_snippets": ["false"],
             },
+            id="cyrillic_text_and_remote",
         ),
-        # 4. Пустые значения и неизвестные ключи
-        (
+        pytest.param(
             "text=python&area=&unknown_key=123",
             {
                 "text": ["python"],
                 "items_on_page": ["100"],
                 "enable_snippets": ["false"],
             },
+            id="empty_and_unknown_params",
         ),
-        # 5. Полностью пустая строка или мусор
-        (
+        pytest.param(
             "",
             {
                 "items_on_page": ["100"],
                 "enable_snippets": ["false"],
             },
+            id="empty_str",
+        ),
+        pytest.param(
+            "area=113&search_field=name&"
+            "text=python&experience=noExperience&experience=between1And3&work_format=REMOTE",
+            {
+                "area": ["113"],
+                "search_field": ["name"],
+                "text": ["python"],
+                "experience": ["noExperience", "between1And3"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+                "work_format": ["REMOTE"],
+            },
+            id="good_filters",
+        ),
+        pytest.param(
+            "https://rabota.by/search/vacancy?area=1002&search_field=name&search_field=company_name&"
+            "search_field=description&enable_snippets=false&hhtmSourceLabel=vacancy_search_list&"
+            "hhtmSource=vacancy_search_list&hhtmFrom=vacancy_search_list&hhtmFromLabel=drawer_filter&"
+            "text=python+developer&work_format=ON_SITE",
+            {
+                "area": ["1002"],
+                "search_field": ["name", "company_name", "description"],
+                "text": ["python developer"],
+                "items_on_page": ["100"],
+                "enable_snippets": ["false"],
+                "work_format": ["ON_SITE"],
+            },
+            id="url from web site",
         ),
     ],
 )
