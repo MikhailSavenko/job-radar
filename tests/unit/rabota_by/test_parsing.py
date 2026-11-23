@@ -168,3 +168,29 @@ def test_download_page_response_429_403(
         rabota_by_source._download_page(get_some_url)
 
     validate_html_mock.assert_not_called()
+
+
+@pytest.mark.parametrize("status", (404, 500))
+def test_download_page_response_4xx_5xx(
+    status: int,
+    rabota_by_source: RabotaBySource,
+    validate_html_mock: MagicMock,
+    request_retry_mock: MagicMock,
+    response_mock: MagicMock,
+    request_mock: MagicMock,
+    get_some_url: str,
+    caplog: pytest.LogCaptureFixture,
+    no_sleep: None,
+) -> None:
+    response_mock.status_code = status
+    request_retry_mock.side_effect = httpx.HTTPStatusError(
+        request=request_mock, message="4xx/5xx status error", response=response_mock
+    )
+
+    result = rabota_by_source._download_page(get_some_url)
+
+    assert result is None
+    validate_html_mock.assert_not_called()
+
+    assert len(caplog.records) == 1, "No log when raise HTTPStatusError."
+    assert caplog.records[0].levelno == logging.ERROR
