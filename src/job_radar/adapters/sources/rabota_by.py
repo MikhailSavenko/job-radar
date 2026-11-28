@@ -1,3 +1,4 @@
+import json
 import logging
 import random
 import re
@@ -223,6 +224,32 @@ class RabotaBySource(VacancySourcePort):
                 clear_urls[external_id] = clear_url
 
         return clear_urls
+
+    def _parse_vacancy(self, html: str, external_id: str, url: str) -> Vacancy | None:
+        parser = LexborHTMLParser(html)
+        nodes: list[LexborNode] = parser.css('script[type="application/ld+json"]')
+
+        job_data: dict[str, Any] | None = None
+
+        for node in nodes:
+            row_json = node.text(strip=True)
+
+            if not row_json:
+                continue
+
+            try:
+                data = json.loads(row_json)
+            except json.JSONDecodeError:
+                continue
+
+            if isinstance(data, dict) and data.get("@type") == "JobPosting":
+                job_data = data
+                break
+
+        if not job_data:
+            return None
+
+        return Vacancy.model_validate(job_data)
 
     def fetch_urls(self) -> dict[str, str]:
         """Собирает уникальные ссылки на вакансии по всем поисковым запросам.
