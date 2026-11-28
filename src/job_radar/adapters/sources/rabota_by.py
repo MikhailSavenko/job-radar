@@ -39,9 +39,7 @@ class RabotaBySource(VacancySourcePort):
             "items_on_page": 100,
             "enable_snippets": "false",  # подсветка слов по поиску
         }
-        self._sleep_func = sleep_func or (
-            lambda: time.sleep(0.5 + random.random() * 2.5)
-        )
+        self._sleep_func = sleep_func or (lambda: time.sleep(random.uniform(1.3, 4)))
 
     def _max_index_next_page(self, html: str) -> int:
         """Определяет общее количество страниц выдачи по блоку пагинации в HTML.
