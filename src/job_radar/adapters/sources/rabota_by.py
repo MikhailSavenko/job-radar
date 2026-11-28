@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlencode
 
 import html2text
 import httpx
+from pydantic import ValidationError
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from job_radar.adapters.http_client import request_page_with_retry
@@ -267,16 +268,20 @@ class RabotaBySource(VacancySourcePort):
         hiring_org = job_data.get("hiringOrganization")
         company = hiring_org.get("name") if isinstance(hiring_org, dict) else None
 
-        return Vacancy(
-            source=VacancySource.RABOTA_BY,
-            external_id=external_id,
-            collected_at=time_now,
-            published_at=job_data.get("datePosted"),
-            title=job_data.get("title"),
-            description=clean_description,
-            company=company,
-            url=url,
-        )
+        try:
+            return Vacancy(
+                source=VacancySource.RABOTA_BY,
+                external_id=external_id,
+                collected_at=time_now,
+                published_at=job_data.get("datePosted"),
+                title=job_data.get("title"),
+                description=clean_description,
+                company=company,
+                url=url,
+            )
+        except ValidationError as exc:
+            logger.warning("Failed to validate vacancy %s: %s", external_id, exc)
+            return None
 
     def fetch_urls(self) -> dict[str, str]:
         """Собирает уникальные ссылки на вакансии по всем поисковым запросам.
@@ -292,5 +297,5 @@ class RabotaBySource(VacancySourcePort):
 
         return urls_with_external_id
 
-    def fetch_vacancy(self, external_id: str, url: str) -> Vacancy:
+    def fetch_vacancy(self, external_id: str, url: str) -> Vacancy | None:
         raise NotImplementedError
