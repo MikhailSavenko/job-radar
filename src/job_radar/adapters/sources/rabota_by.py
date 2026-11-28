@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs, urlencode
 
+import html2text
 import httpx
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
@@ -226,6 +227,17 @@ class RabotaBySource(VacancySourcePort):
 
         return clear_urls
 
+    def _clear_html_to_text(self, html: str) -> str | None:
+        if not html:
+            return None
+
+        h = html2text.HTML2Text()
+        h.body_width = 0
+        h.ignore_links = True
+        h.ignore_emphasis = True
+
+        return h.handle(html).strip() or None
+
     def _parse_vacancy(self, html: str, external_id: str, url: str) -> Vacancy | None:
         parser = LexborHTMLParser(html)
         nodes: list[LexborNode] = parser.css('script[type="application/ld+json"]')
@@ -250,7 +262,7 @@ class RabotaBySource(VacancySourcePort):
         if not job_data:
             return None
 
-        clean_description: str | None = None
+        clean_description: str | None = self._clear_html_to_text(html)
         time_now = datetime.now(UTC)
         hiring_org = job_data.get("hiringOrganization")
         company = hiring_org.get("name") if isinstance(hiring_org, dict) else None
