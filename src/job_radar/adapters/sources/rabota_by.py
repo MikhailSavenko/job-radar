@@ -228,7 +228,7 @@ class RabotaBySource(VacancySourcePort):
 
         return clear_urls
 
-    def _clear_html_to_text(self, html: str) -> str | None:
+    def _clear_html_to_text(self, html: str | None) -> str | None:
         if not html:
             return None
 
@@ -263,8 +263,12 @@ class RabotaBySource(VacancySourcePort):
         if not job_data:
             return None
 
-        clean_description: str | None = self._clear_html_to_text(html)
         time_now = datetime.now(UTC)
+        description = job_data.get("desctiption")
+        published_at = job_data.get("datePosted")
+        title = job_data.get("title")
+        clean_description: str | None = self._clear_html_to_text(description)
+
         hiring_org = job_data.get("hiringOrganization")
         company = hiring_org.get("name") if isinstance(hiring_org, dict) else None
 
@@ -273,8 +277,8 @@ class RabotaBySource(VacancySourcePort):
                 source=VacancySource.RABOTA_BY,
                 external_id=external_id,
                 collected_at=time_now,
-                published_at=job_data.get("datePosted"),
-                title=job_data.get("title"),
+                published_at=published_at,
+                title=title,
                 description=clean_description,
                 company=company,
                 url=url,
