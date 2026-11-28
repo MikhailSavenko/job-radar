@@ -284,15 +284,10 @@ class RabotaBySource(VacancySourcePort):
                 url=url,
             )
         except ValidationError as exc:
-            logger.warning("Failed to validate vacancy %s: %s", external_id, exc)
+            logger.warning("Ошибка валидации вакансии %s: %s", external_id, exc)
             return None
 
     def fetch_urls(self) -> dict[str, str]:
-        """Собирает уникальные ссылки на вакансии по всем поисковым запросам.
-
-        Returns:
-            dict[str, str]: Словарь формата {external_id: url} без дубликатов.
-        """
         urls_with_external_id = {}
 
         for html in self._get_search_page_html():
@@ -302,4 +297,11 @@ class RabotaBySource(VacancySourcePort):
         return urls_with_external_id
 
     def fetch_vacancy(self, external_id: str, url: str) -> Vacancy | None:
-        raise NotImplementedError
+        html = self._download_page(url=url)
+
+        if not html:
+            return None
+
+        vacancy = self._parse_vacancy(html=html, url=url, external_id=external_id)
+
+        return vacancy
