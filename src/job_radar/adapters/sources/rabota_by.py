@@ -229,6 +229,15 @@ class RabotaBySource(VacancySourcePort):
         return clear_urls
 
     def _clear_html_to_text(self, html: str | None) -> str | None:
+        """Конвертирует HTML-строку в очищенный от тегов и форматирования текст.
+
+        Args:
+            html: Исходный фрагмент HTML или `None`.
+
+        Returns:
+            Очищенный текст без Markdown-разметки и ссылок, или `None`,
+            если входная строка пуста или не содержит текста.
+        """
         if not html:
             return None
 
@@ -240,6 +249,20 @@ class RabotaBySource(VacancySourcePort):
         return h.handle(html).strip() or None
 
     def _parse_vacancy(self, html: str, external_id: str, url: str) -> Vacancy | None:
+        """Извлекает данные вакансии из JSON-LD в HTML и собирает модель `Vacancy`.
+
+        Ищет на странице блок `<script type="application/ld+json">` с типом
+        `JobPosting`, очищает HTML-описание и валидирует поля через доменную модель.
+
+        Args:
+            html: Исходный HTML-код страницы вакансии.
+            external_id: Уникальный идентификатор вакансии на площадке.
+            url: Прямая ссылка на страницу вакансии.
+
+        Returns:
+            Объект `Vacancy` при успешном парсинге и валидации, или `None`,
+            если разметка `JobPosting` не найдена либо данные невалидны.
+        """
         parser = LexborHTMLParser(html)
         nodes: list[LexborNode] = parser.css('script[type="application/ld+json"]')
 
@@ -264,7 +287,7 @@ class RabotaBySource(VacancySourcePort):
             return None
 
         time_now = datetime.now(UTC)
-        description = job_data.get("desctiption")
+        description = job_data.get("description")
         published_at = job_data.get("datePosted")
         title = job_data.get("title")
         clean_description: str | None = self._clear_html_to_text(description)
