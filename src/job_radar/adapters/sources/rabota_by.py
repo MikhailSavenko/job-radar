@@ -238,5 +238,5 @@ class RabotaBySource(VacancySourcePort):
 
         return urls_with_external_id
 
-    def fetch_vacancies(self) -> Iterator[Vacancy]:
+    def fetch_vacancy(self, external_id: str, url: str) -> Vacancy:
         raise NotImplementedError
