@@ -18,8 +18,8 @@ class Vacancy(BaseModel):
     external_id: str = Field(..., description="ID вакансии на стороне агрегатора")
     collected_at: AwareDatetime
 
-    published_at: AwareDatetime
-    title: str
+    published_at: AwareDatetime | None
+    title: str | None
     description: str | None = None
     company: str | None = None
     url: str

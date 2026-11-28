@@ -4,6 +4,7 @@ import random
 import re
 import time
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs, urlencode
 
@@ -12,7 +13,7 @@ from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from job_radar.adapters.http_client import request_page_with_retry
 from job_radar.domain.exceptions import SourceBlockedError
-from job_radar.domain.vacancy import Vacancy
+from job_radar.domain.vacancy import Vacancy, VacancySource
 from job_radar.ports.vacancy_source import VacancySourcePort
 
 logger = logging.getLogger(__name__)
@@ -249,7 +250,21 @@ class RabotaBySource(VacancySourcePort):
         if not job_data:
             return None
 
-        return Vacancy.model_validate(job_data)
+        clean_description: str | None = None
+        time_now = datetime.now(UTC)
+        hiring_org = job_data.get("hiringOrganization")
+        company = hiring_org.get("name") if isinstance(hiring_org, dict) else None
+
+        return Vacancy(
+            source=VacancySource.RABOTA_BY,
+            external_id=external_id,
+            collected_at=time_now,
+            published_at=job_data.get("datePosted"),
+            title=job_data.get("title"),
+            description=clean_description,
+            company=company,
+            url=url,
+        )
 
     def fetch_urls(self) -> dict[str, str]:
         """Собирает уникальные ссылки на вакансии по всем поисковым запросам.
