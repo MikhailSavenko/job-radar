@@ -33,5 +33,22 @@ def ping() -> None:
     typer.echo("pong! Приложение работает и откликается.")
 
 
+@app.command()
+def fetch_urls_rabota_by_command() -> None:
+    """Временная комманда для проверки работы fetch_urls"""
+    from job_radar.adapters.http_client import create_scrapper_client
+    from job_radar.adapters.sources.rabota_by import RabotaBySource
+
+    with create_scrapper_client() as client:
+        rabota = RabotaBySource(
+            client=client,
+            search_queries=[
+                "area=16&search_field=name&text=python&experience=noExperience&experience=between1And3"
+            ],
+        )
+
+        print(rabota.fetch_urls())
+
+
 if __name__ == "__main__":
     app()
