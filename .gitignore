@@ -17,3 +17,5 @@ wheels/
 # Базы данных (локальные для тестов)
 *.db
 *.sqlite3
+
+context.txt
