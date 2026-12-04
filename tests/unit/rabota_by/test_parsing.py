@@ -1,5 +1,7 @@
+import json
 import logging
 from contextlib import AbstractContextManager, nullcontext
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
@@ -9,6 +11,7 @@ import pytest
 
 from job_radar.adapters.sources.rabota_by import RabotaBySource
 from job_radar.domain.exceptions import SourceBlockedError
+from job_radar.domain.vacancy import Vacancy, VacancySource
 
 
 @pytest.mark.parametrize(
@@ -294,3 +297,247 @@ def test_create_url_vacancy_with_filters(
         == "https://rabota.by/search/vacancy"
     )
     assert parse_qs(parsed.query) == expected_params
+
+
+EXTERNAL_ID = "139281848"
+VACANCY_URL = f"https://rabota.by/vacancy/{EXTERNAL_ID}"
+_MISSING = object()
+
+
+def _ld_json_script(payload: dict[str, Any] | list[Any] | str) -> str:
+    """Оборачивает данные в `<script type="application/ld+json">`.
+
+    Строка вставляется как есть (для моделирования битого JSON).
+    """
+    body = payload if isinstance(payload, str) else json.dumps(payload)
+    return f'<script type="application/ld+json">{body}</script>'
+
+
+def _page(*scripts: str) -> str:
+    return f"<html><head>{''.join(scripts)}</head><body></body></html>"
+
+
+def _job_posting(**overrides: Any) -> dict[str, Any]:
+    """Базовый валидный JobPosting; значения `_MISSING` удаляют поле."""
+    payload: dict[str, Any] = {
+        "@type": "JobPosting",
+        "title": "Python разработчик",
+        "description": "<p>Описание <b>вакансии</b></p>",
+        "datePosted": "2025-01-02T10:00:00+03:00",
+        "hiringOrganization": {"@type": "Organization", "name": "ACME"},
+    }
+    payload.update(overrides)
+    return {key: value for key, value in payload.items() if value is not _MISSING}
+
+
+@pytest.mark.parametrize(
+    ("html", "expected"),
+    [
+        pytest.param("<p>Текст</p>", "Текст", id="simple_paragraph"),
+        pytest.param(
+            '<p>See <a href="https://example.com/x">link</a> here</p>',
+            "See link here",
+            id="link_is_replaced_with_text",
+        ),
+        pytest.param(
+            "<p><b>bold</b> <strong>strong</strong> <em>em</em> <i>it</i></p>",
+            "bold strong em it",
+            id="emphasis_removed",
+        ),
+        pytest.param(
+            "<p>First</p><p>Second</p>",
+            "First\n\nSecond",
+            id="paragraphs_separated",
+        ),
+        pytest.param("  <p>  padded  </p>  ", "padded", id="outer_spaces_stripped"),
+    ],
+)
+def test_clear_html_to_text_strips_tags_links_and_emphasis(
+    rabota_by_source: RabotaBySource, html: str, expected: str
+) -> None:
+    assert rabota_by_source._clear_html_to_text(html) == expected
+
+
+def test_clear_html_to_text_keeps_list_items(
+    rabota_by_source: RabotaBySource,
+) -> None:
+    result = rabota_by_source._clear_html_to_text("<ul><li>one</li><li>two</li></ul>")
+
+    assert result is not None
+    lines = [line.strip() for line in result.splitlines() if line.strip()]
+    assert lines == ["* one", "* two"]
+    assert "<" not in result
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        pytest.param(None, id="none"),
+        pytest.param("", id="empty_string"),
+        pytest.param("   ", id="spaces_only"),
+        pytest.param("<p>   </p><br/>", id="tags_with_spaces_only"),
+        pytest.param("<div></div>", id="empty_tag"),
+        pytest.param("&nbsp;", id="nbsp_entity"),
+    ],
+)
+def test_clear_html_to_text_returns_none_for_empty_input(
+    rabota_by_source: RabotaBySource, html: str | None
+) -> None:
+    assert rabota_by_source._clear_html_to_text(html) is None
+
+
+def test_parse_vacancy_returns_vacancy(rabota_by_source: RabotaBySource) -> None:
+    html = _page(_ld_json_script(_job_posting()))
+
+    before = datetime.now(UTC)
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+    after = datetime.now(UTC)
+
+    assert isinstance(result, Vacancy)
+    assert result.source == VacancySource.RABOTA_BY
+    assert result.external_id == EXTERNAL_ID
+    assert result.url == VACANCY_URL
+    assert result.title == "Python разработчик"
+    assert result.description == "Описание вакансии"
+    assert result.company == "ACME"
+    assert result.published_at == datetime(
+        2025, 1, 2, 10, 0, tzinfo=timezone(timedelta(hours=3))
+    )
+    assert before <= result.collected_at <= after
+
+
+def test_parse_vacancy_picks_job_posting_not_first_script(
+    rabota_by_source: RabotaBySource,
+) -> None:
+    html = _page(
+        _ld_json_script({"@type": "BreadcrumbList", "itemListElement": []}),
+        _ld_json_script(""),
+        _ld_json_script('{"@type": "JobPosting",'),
+        _ld_json_script(_job_posting(title="Нужная вакансия")),
+        _ld_json_script(_job_posting(title="Вторая вакансия")),
+    )
+
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+
+    assert result is not None
+    assert result.title == "Нужная вакансия"
+    assert result.company == "ACME"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        pytest.param("<html><body><p>No data</p></body></html>", id="no_scripts"),
+        pytest.param(
+            '<script type="application/json">'
+            '{"@type": "JobPosting", "title": "T"}</script>',
+            id="other_script_type",
+        ),
+        pytest.param(
+            _page(_ld_json_script({"@type": "BreadcrumbList", "itemListElement": []})),
+            id="breadcrumb_list_only",
+        ),
+        pytest.param(
+            _page(_ld_json_script([{"@type": "JobPosting", "title": "T"}])),
+            id="json_list_instead_of_dict",
+        ),
+        pytest.param(_page(_ld_json_script("")), id="empty_script"),
+    ],
+)
+def test_parse_vacancy_returns_none_without_job_posting(
+    rabota_by_source: RabotaBySource, html: str
+) -> None:
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    "broken_json",
+    [
+        pytest.param('{"@type": "JobPosting",', id="truncated_json"),
+        pytest.param("not a json", id="not_json"),
+        pytest.param("{'@type': 'JobPosting'}", id="single_quotes"),
+    ],
+)
+def test_parse_vacancy_invalid_json_returns_none(
+    rabota_by_source: RabotaBySource, broken_json: str
+) -> None:
+    html = _page(_ld_json_script(broken_json))
+
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    "hiring_organization",
+    [
+        pytest.param(_MISSING, id="missing"),
+        pytest.param(None, id="none"),
+        pytest.param("ACME", id="string"),
+        pytest.param(["ACME"], id="list_of_str"),
+        pytest.param([{"name": "ACME"}], id="list_of_dict"),
+    ],
+)
+def test_parse_vacancy_company_is_none_when_hiring_organization_invalid(
+    rabota_by_source: RabotaBySource, hiring_organization: Any
+) -> None:
+    html = _page(_ld_json_script(_job_posting(hiringOrganization=hiring_organization)))
+
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+
+    assert isinstance(result, Vacancy)
+    assert result.company is None
+    assert result.title == "Python разработчик"
+    assert result.description == "Описание вакансии"
+
+
+@pytest.mark.parametrize(
+    "date_posted",
+    [
+        pytest.param("not-a-date", id="garbage"),
+        pytest.param("2025-13-45T10:00:00+03:00", id="impossible_date"),
+        pytest.param("2025-01-02T10:00:00", id="naive_datetime_without_timezone"),
+    ],
+)
+def test_parse_vacancy_invalid_date_posted_returns_none_and_logs(
+    rabota_by_source: RabotaBySource,
+    caplog: pytest.LogCaptureFixture,
+    date_posted: str,
+) -> None:
+    html = _page(_ld_json_script(_job_posting(datePosted=date_posted)))
+
+    with caplog.at_level(logging.WARNING):
+        result = rabota_by_source._parse_vacancy(
+            html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+        )
+
+    assert result is None
+    assert len(caplog.records) == 1, "No log when ValidationError."
+    assert caplog.records[0].levelno == logging.WARNING
+    assert EXTERNAL_ID in caplog.records[0].getMessage()
+
+
+def test_parse_vacancy_without_date_posted_still_creates_vacancy(
+    rabota_by_source: RabotaBySource,
+) -> None:
+    html = _page(_ld_json_script(_job_posting(datePosted=_MISSING)))
+
+    result = rabota_by_source._parse_vacancy(
+        html=html, external_id=EXTERNAL_ID, url=VACANCY_URL
+    )
+
+    assert isinstance(result, Vacancy)
+    assert result.published_at is None
+    assert result.company == "ACME"
