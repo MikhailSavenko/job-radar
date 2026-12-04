@@ -4,13 +4,19 @@ import sys
 from pathlib import Path
 from urllib import request
 
-COMMIT_SYSTEM = """Составь сообщение коммита по диффу в формате Conventional Commits.
+COMMIT_SYSTEM = """Составь сообщение коммита по диффу в формате Conventional Commits
+СТРОГО НА АНГЛИЙСКОМ ЯЗЫКЕ
 
 Первая строка: тип(область): краткое описание в императиве, до 72 символов.
 Затем пустая строка и одно или два предложения о причине изменения.
 Типы: feat, fix, refactor, docs, test, chore, perf.
 Ставь восклицательный знак после типа, если изменение ломает совместимость.
-Верни ТОЛЬКО текст коммита без пояснений и маркдаун-блоков."""
+Верни ТОЛЬКО текст коммита без пояснений и маркдаун-блоков.
+
+Пример идеального ответа:
+feat(rules): add project architecture and TDD guidelines
+
+Define layer boundaries and mandatory verification checks for the AI coding agent."""
 
 
 def ask_llm(system: str, user: str) -> str:
