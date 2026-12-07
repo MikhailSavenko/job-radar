@@ -46,7 +46,10 @@ if __name__ == "__main__":
         sys.exit(0)
 
     diff = subprocess.run(
-        ["git", "diff", "--staged"], capture_output=True, text=True, check=True
+        ["git", "diff", "--staged", "--", ".", ":(exclude)uv.lock"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
 
     if not diff.strip():
