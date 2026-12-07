@@ -24,6 +24,11 @@ def search_page_with_pagination_2_p_first_html() -> str:
     )
 
 
+@pytest.fixture(scope="session")
+def get_vacancy_page() -> str:
+    return (FIXTURE_DIR / "vacancy_page.html").read_text(encoding="utf-8")
+
+
 @pytest.fixture(autouse=True, scope="function")
 def fixture_dels_cache_settings() -> None:
     get_settings.cache_clear()
