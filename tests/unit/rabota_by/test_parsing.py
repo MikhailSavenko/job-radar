@@ -1,13 +1,15 @@
 import json
 import logging
+from collections.abc import Iterator
 from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
+from pytest_mock import MockerFixture
 
 from job_radar.adapters.sources.rabota_by import RabotaBySource
 from job_radar.domain.exceptions import SourceBlockedError
@@ -541,3 +543,131 @@ def test_parse_vacancy_without_date_posted_still_creates_vacancy(
     assert isinstance(result, Vacancy)
     assert result.published_at is None
     assert result.company == "ACME"
+
+
+def _make_vacancy() -> Vacancy:
+    return Vacancy(
+        source=VacancySource.RABOTA_BY,
+        external_id=EXTERNAL_ID,
+        collected_at=datetime.now(UTC),
+        published_at=None,
+        title="Python разработчик",
+        url=VACANCY_URL,
+    )
+
+
+def test_fetch_urls_merges_pages_without_duplicates(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    url_1 = "https://rabota.by/vacancy/1"
+    url_2 = "https://rabota.by/vacancy/2"
+    url_3 = "https://rabota.by/vacancy/3"
+
+    mocker.patch.object(
+        rabota_by_source,
+        "_get_search_page_html",
+        return_value=iter(["<html1>", "<html2>"]),
+    )
+    parse_urls_mock = mocker.patch.object(
+        rabota_by_source,
+        "_parse_urls",
+        side_effect=[
+            {"1": url_1, "2": url_2},
+            {"2": url_2, "3": url_3},
+        ],
+    )
+
+    result = rabota_by_source.fetch_urls()
+
+    assert result == {"1": url_1, "2": url_2, "3": url_3}
+    assert len(result) == 3
+    assert parse_urls_mock.mock_calls == [call("<html1>"), call("<html2>")]
+
+
+def test_fetch_urls_returns_empty_dict_when_no_pages(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(
+        rabota_by_source, "_get_search_page_html", return_value=iter([])
+    )
+    parse_urls_mock = mocker.patch.object(rabota_by_source, "_parse_urls")
+
+    result = rabota_by_source.fetch_urls()
+
+    assert result == {}
+    parse_urls_mock.assert_not_called()
+
+
+def test_fetch_urls_propagates_source_blocked_error(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    def pages_then_block() -> Iterator[str]:
+        yield "<html1>"
+        raise SourceBlockedError("blocked", code_response=429)
+
+    mocker.patch.object(
+        rabota_by_source, "_get_search_page_html", return_value=pages_then_block()
+    )
+    parse_urls_mock = mocker.patch.object(
+        rabota_by_source,
+        "_parse_urls",
+        return_value={"1": "https://rabota.by/vacancy/1"},
+    )
+
+    with pytest.raises(SourceBlockedError) as exc_info:
+        rabota_by_source.fetch_urls()
+
+    assert exc_info.value.code_response == 429
+    parse_urls_mock.assert_called_once_with("<html1>")
+
+
+def test_fetch_vacancy_returns_parsed_vacancy(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    vacancy = _make_vacancy()
+    download_mock = mocker.patch.object(
+        rabota_by_source, "_download_page", return_value="<html>"
+    )
+    parse_mock = mocker.patch.object(
+        rabota_by_source, "_parse_vacancy", return_value=vacancy
+    )
+
+    result = rabota_by_source.fetch_vacancy(external_id=EXTERNAL_ID, url=VACANCY_URL)
+
+    assert result is vacancy
+    download_mock.assert_called_once_with(url=VACANCY_URL)
+    parse_mock.assert_called_once_with(
+        html="<html>", url=VACANCY_URL, external_id=EXTERNAL_ID
+    )
+
+
+def test_fetch_vacancy_returns_none_when_page_not_downloaded(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    download_mock = mocker.patch.object(
+        rabota_by_source, "_download_page", return_value=None
+    )
+    parse_mock = mocker.patch.object(rabota_by_source, "_parse_vacancy")
+
+    result = rabota_by_source.fetch_vacancy(external_id=EXTERNAL_ID, url=VACANCY_URL)
+
+    assert result is None
+    download_mock.assert_called_once_with(url=VACANCY_URL)
+    parse_mock.assert_not_called()
+
+
+def test_fetch_vacancy_propagates_source_blocked_error(
+    rabota_by_source: RabotaBySource, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(
+        rabota_by_source,
+        "_download_page",
+        side_effect=SourceBlockedError("blocked", code_response=403),
+    )
+    parse_mock = mocker.patch.object(rabota_by_source, "_parse_vacancy")
+
+    with pytest.raises(SourceBlockedError) as exc_info:
+        rabota_by_source.fetch_vacancy(external_id=EXTERNAL_ID, url=VACANCY_URL)
+
+    assert exc_info.value.code_response == 403
+    parse_mock.assert_not_called()
