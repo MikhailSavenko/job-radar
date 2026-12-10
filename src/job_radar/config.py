@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     )
 
     search_queries: list[str] = ["text=python"]
+    title_stop_words: list[str] = []
 
     app_name: str = "Job Radar"
     debug: bool = False

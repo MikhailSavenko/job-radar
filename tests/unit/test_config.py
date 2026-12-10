@@ -14,6 +14,33 @@ def test_config_overrides_from_env(monkeypatch: MonkeyPatch) -> None:
     assert settings.debug
 
 
+def test_title_stop_words_default_is_empty_list(monkeypatch: MonkeyPatch) -> None:
+    """Без переменной окружения и .env стоп-слов нет"""
+    monkeypatch.delenv("TITLE_STOP_WORDS", raising=False)
+
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+
+    assert settings.title_stop_words == []
+
+
+def test_title_stop_words_from_env(monkeypatch: MonkeyPatch) -> None:
+    """Стоп-слова читаются из окружения как JSON-массив"""
+    monkeypatch.setenv("TITLE_STOP_WORDS", '["QA", "системный администратор"]')
+
+    settings = Settings()
+
+    assert settings.title_stop_words == ["QA", "системный администратор"]
+
+
+def test_title_stop_words_empty_list_from_env(monkeypatch: MonkeyPatch) -> None:
+    """Пустой JSON-массив в окружении даёт пустой список"""
+    monkeypatch.setenv("TITLE_STOP_WORDS", "[]")
+
+    settings = Settings()
+
+    assert settings.title_stop_words == []
+
+
 def test_get_settings_cache_two_objects_is_same() -> None:
     """Два вызова фабрики возвращают один и тот же объект"""
     settings_1 = get_settings()
