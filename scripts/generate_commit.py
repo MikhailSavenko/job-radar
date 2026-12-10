@@ -5,27 +5,48 @@ from pathlib import Path
 from urllib import request
 
 COMMIT_SYSTEM = """Составь сообщение коммита по диффу в формате Conventional Commits
-СТРОГО НА АНГЛИЙСКОМ ЯЗЫКЕ
+СТРОГО НА АНГЛИЙСКОМ ЯЗЫКЕ.
 
-Первая строка: тип(область): краткое описание в императиве, до 72 символов.
-Затем пустая строка и одно или два предложения о причине изменения.
-Типы: feat, fix, refactor, docs, test, chore, perf.
-Ставь восклицательный знак после типа, если изменение ломает совместимость.
-Верни ТОЛЬКО текст коммита без пояснений и маркдаун-блоков.
+Правила оформления:
+1. Первая строка: type(scope): краткое описание в императиве, до 72 символов.
+2. В scope указывай только одно короткое слово — имя модуля или слоя
+(например: domain, config, rabota_by, tests, scripts).
+3. После первой строки сделай пустую строку и напиши 1–2 предложения
+с объяснением причины изменения.
+4. Допустимые типы: feat, fix, refactor, docs, test, chore, perf.
+5. Добавляй восклицательный знак после типа, если изменение ломает обратную совместимость.
+6. Выводи исключительно голый текст коммита в обычном текстовом формате.
+"""
 
-Пример идеального ответа:
-feat(rules): add project architecture and TDD guidelines
 
-Define layer boundaries and mandatory verification checks for the AI coding agent."""
+def build_commit_messages(diff: str) -> list[dict[str, str]]:
+    """Формирует список сообщений для Ollama с few-shot примером в диалоговой разметке."""
+    example_diff = (
+        "diff --git a/src/app/auth.py b/src/app/auth.py\n"
+        "--- a/src/app/auth.py\n"
+        "+++ b/src/app/auth.py\n"
+        "@@ -10,4 +10,6 @@ def refresh_token(token: str) -> str:\n"
+        "+    if is_expired(token):\n"
+        "+        raise TokenExpiredError('Token expired')\n"
+        "     return decode(token)"
+    )
+    example_commit = (
+        "fix(auth): raise TokenExpiredError for expired tokens\n\n"
+        "Prevent silent decoding failures when an outdated JWT token is passed."
+    )
+
+    return [
+        {"role": "system", "content": COMMIT_SYSTEM},
+        {"role": "user", "content": example_diff},
+        {"role": "assistant", "content": example_commit},
+        {"role": "user", "content": diff},
+    ]
 
 
-def ask_llm(system: str, user: str) -> str:
+def ask_llm(messages: list[dict[str, str]]) -> str:
     payload = {
         "model": "qwen2.5-coder:7b",
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
+        "messages": messages,
         "stream": False,
     }
     req = request.Request(
@@ -56,7 +77,8 @@ if __name__ == "__main__":
         sys.exit(0)
 
     try:
-        generated_msg = ask_llm(system=COMMIT_SYSTEM, user=diff[:6000])
+        messages = build_commit_messages(diff[:6000])
+        generated_msg = ask_llm(messages=messages)
         if generated_msg:
             original_content = commit_msg_file.read_text(encoding="utf-8")
             commit_msg_file.write_text(
