@@ -81,6 +81,27 @@ def should_retry(status: int) -> bool:
 def request_with_retry(
     client: httpx.Client, method: str, url: str, attempts: int = 5, **kw: Any
 ) -> httpx.Response:
+    """Выполняет HTTP-запрос с повторными попытками при временных сбоях.
+
+    Повторяет запрос при сетевых ошибках, таймаутах и повторяемых HTTP-статусах
+    с экспоненциальной задержкой и джиттером. Учитывает заголовок `Retry-After`.
+
+    Args:
+        client: Экземпляр синхронного HTTP-клиента `httpx.Client`.
+        method: HTTP-метод запроса (например, `"GET"` или `"POST"`).
+        url: URL или относительный путь запроса.
+        attempts: Максимальное количество попыток выполнения запроса.
+        **kw: Дополнительные именованные аргументы, передаваемые в `client.request`.
+
+    Returns:
+        Объект ответа `httpx.Response` после успешного запроса, неповторяемой
+        ошибки или исчерпания всех попыток.
+
+    Raises:
+        httpx.TimeoutException: Если превышен таймаут на всех попытках.
+        httpx.TransportError: Если произошла сетевая ошибка на всех попытках.
+        RuntimeError: Если цикл попыток завершился без возврата результата.
+    """
     for attempt in range(1, attempts + 1):
         try:
             r = client.request(method, url, **kw)
