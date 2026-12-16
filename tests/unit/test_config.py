@@ -18,7 +18,7 @@ def test_title_stop_words_default_is_empty_list(monkeypatch: MonkeyPatch) -> Non
     """Без переменной окружения и .env стоп-слов нет"""
     monkeypatch.delenv("TITLE_STOP_WORDS", raising=False)
 
-    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    settings = Settings(_env_file=None)
 
     assert settings.title_stop_words == []
 
@@ -45,7 +45,7 @@ def test_database_url_default_is_sqlite_file_in_data_dir(monkeypatch: MonkeyPatc
     """Без переменной окружения и .env используется SQLite-файл в папке data"""
     monkeypatch.delenv("DATABASE_URL", raising=False)
 
-    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    settings = Settings(_env_file=None)
 
     assert settings.database_url.startswith("sqlite:///")
     assert settings.database_url.endswith("data/job_radar.db")

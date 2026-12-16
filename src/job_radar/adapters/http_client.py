@@ -124,3 +124,30 @@ def request_with_retry(
         )
         time.sleep(delay * (0.5 + random.random()))
     raise RuntimeError("недостижимая ветка")
+
+
+def create_llm_client(
+    timeout_read: int | float = 120.0, timeout_connect: int | float = 10.0
+) -> httpx.Client:
+    """Создаёт и настраивает HTTP-клиент для запросов к API LLM.
+
+    Args:
+        timeout_read: Таймаут ожидания ответа от сервера в секундах.
+        timeout_connect: Таймаут установки соединения в секундах.
+
+    Returns:
+        Настроенный экземпляр `httpx.Client` с базовым URL и заголовками авторизации.
+    """
+    settings = get_settings()
+
+    headers = {
+        "Authorization": f"Bearer {settings.llm_api_key.get_secret_value()}",
+        "Content-Type": "application/json",
+        "X-Title": "job-radar",
+    }
+
+    return httpx.Client(
+        base_url=settings.llm_base_url,
+        headers=headers,
+        timeout=httpx.Timeout(timeout_connect, read=timeout_read),
+    )
