@@ -17,5 +17,9 @@ wheels/
 # Базы данных (локальные для тестов)
 *.db
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+data/
 
 context.txt
