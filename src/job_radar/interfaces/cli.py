@@ -50,5 +50,26 @@ def fetch_urls_rabota_by_command() -> None:
         print(rabota.fetch_urls())
 
 
+@app.command("collect")
+def collect_vacancies() -> None:
+    from job_radar.adapters.db.sqlite_vacancy_repository import (
+        SqliteVacancyRepository,
+        create_session_factory,
+    )
+    from job_radar.adapters.http_client import create_scrapper_client
+    from job_radar.adapters.sources.rabota_by import RabotaBySource
+    from job_radar.domain.vacancy import VacancySource
+    from job_radar.use_cases.collect_vacancies import CollectVacanciesUseCase
+
+    settings = get_settings()
+    session_factory = create_session_factory(settings.database_url)
+    sqlite_repo = SqliteVacancyRepository(session_factory=session_factory)
+
+    with create_scrapper_client() as client:
+        rabota = RabotaBySource(client=client, search_queries=settings.search_queries)
+        use_case = CollectVacanciesUseCase(rabota, sqlite_repo, VacancySource.RABOTA_BY)
+        use_case.execute()
+
+
 if __name__ == "__main__":
     app()
