@@ -66,8 +66,40 @@ def create_scrapper_client(timeout_seconds: int | float = 10.0) -> httpx.Client:
         "Accept-Language": settings.accept_language,
     }
 
-    client = httpx.Client(
-        timeout=timeout_seconds, headers=headers, follow_redirects=True
-    )
+    client = httpx.Client(timeout=timeout_seconds, headers=headers, follow_redirects=True)
 
     return client
+
+
+RETRIABLE = {408, 409, 425, 429, 500, 502, 503, 504}
+
+
+def should_retry(status: int) -> bool:
+    return status in RETRIABLE or status >= 500
+
+
+def request_with_retry(
+    client: httpx.Client, method: str, url: str, attempts: int = 5, **kw: Any
+) -> httpx.Response:
+    for attempt in range(1, attempts + 1):
+        try:
+            r = client.request(method, url, **kw)
+        except (httpx.TimeoutException, httpx.TransportError):
+            if attempt == attempts:
+                raise
+            time.sleep(min(30.0, 2 ** (attempt - 1)) * (0.5 + random.random()))
+            continue
+
+        if r.status_code < 400 or not should_retry(r.status_code):
+            return r
+        if attempt == attempts:
+            return r
+
+        retry_after = r.headers.get("Retry-After")
+        delay = (
+            float(retry_after)
+            if retry_after and retry_after.isdigit()
+            else min(30.0, 2 ** (attempt - 1))
+        )
+        time.sleep(delay * (0.5 + random.random()))
+    raise RuntimeError("недостижимая ветка")
